@@ -1,6 +1,9 @@
 import { useState } from "react";
 
-type UseCaseId = "A" | "B" | "C";
+import { GateStructuralPanel } from "./components/GateStructuralPanel";
+import { SkillEditor } from "./components/SkillEditor";
+import { runLayer1 } from "./layer1/runLayer1";
+import type { Layer1Result, UseCaseId } from "./types";
 
 const USE_CASES: { id: UseCaseId; label: string; sub: string }[] = [
   { id: "A", label: "Cadreur de spec", sub: "verbatim → user stories" },
@@ -10,6 +13,19 @@ const USE_CASES: { id: UseCaseId; label: string; sub: string }[] = [
 
 export default function App() {
   const [usecase, setUsecase] = useState<UseCaseId>("B");
+  const [skillMd, setSkillMd] = useState<string>("");
+  const [result, setResult] = useState<Layer1Result | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
+
+  const handleRun = () => {
+    setIsRunning(true);
+    // Layer 1 is synchronous; tiny timeout lets the spinner state render.
+    setTimeout(() => {
+      const r = runLayer1(skillMd);
+      setResult(r);
+      setIsRunning(false);
+    }, 50);
+  };
 
   return (
     <div className="app">
@@ -39,37 +55,15 @@ export default function App() {
 
       <main className="main">
         <div className="column">
-          <div className="release-header">
-            <div className="label">SOUMISSION</div>
-            <h2>
-              SKILL.md <span className="version">Cas {usecase}</span>
-            </h2>
-            <div className="scope">
-              Collez votre fichier SKILL.md ici ou téléversez un .md.
-            </div>
-            <div className="target">
-              Couche 1 (structurelle) en &lt; 1 s · Couche 2 (juge LLM) en &lt; 90 s
-            </div>
-          </div>
-          <div className="placeholder">
-            <p><strong>SkillEditor</strong> à implémenter (étape 2).</p>
-          </div>
+          <SkillEditor
+            value={skillMd}
+            onChange={setSkillMd}
+            onRun={handleRun}
+            isRunning={isRunning}
+          />
         </div>
-
         <div className="column">
-          <div className="agent-panel">
-            <div className="agent-header">
-              <div>
-                <h3>Scorecard</h3>
-                <div className="agent-subtitle">
-                  Verdict en 3 couleurs — gommettes du programme
-                </div>
-              </div>
-            </div>
-            <div className="agent-body idle">
-              Aucune soumission. Charge un SKILL.md pour passer la Gate.
-            </div>
-          </div>
+          <GateStructuralPanel result={result} />
         </div>
       </main>
     </div>

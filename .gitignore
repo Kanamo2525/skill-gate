@@ -9,3 +9,6 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 ._*
+frontend/src/**/*.js
+frontend/src/**/*.d.ts
+*.tsbuildinfo
