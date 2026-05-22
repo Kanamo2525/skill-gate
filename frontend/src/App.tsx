@@ -1,30 +1,59 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { GateStructuralPanel } from "./components/GateStructuralPanel";
+import { fetchUseCases, submitSkill } from "./api";
+import { Scorecard } from "./components/Scorecard";
 import { SkillEditor } from "./components/SkillEditor";
+import { UseCaseBriefing } from "./components/UseCaseBriefing";
 import { runLayer1 } from "./layer1/runLayer1";
-import type { Layer1Result, UseCaseId } from "./types";
-
-const USE_CASES: { id: UseCaseId; label: string; sub: string }[] = [
-  { id: "A", label: "Cadreur de spec", sub: "verbatim → user stories" },
-  { id: "B", label: "Triage & revue de risque", sub: "alerte → matrice" },
-  { id: "C", label: "Analyste e-commerce", sub: "KPI → actions" },
-];
+import type {
+  Layer1Result,
+  SubmissionResponse,
+  UseCaseId,
+  UseCaseMeta,
+} from "./types";
 
 export default function App() {
-  const [usecase, setUsecase] = useState<UseCaseId>("B");
+  const [usecases, setUsecases] = useState<UseCaseMeta[]>([]);
+  const [usecaseId, setUsecaseId] = useState<UseCaseId>("B");
   const [skillMd, setSkillMd] = useState<string>("");
-  const [result, setResult] = useState<Layer1Result | null>(null);
-  const [isRunning, setIsRunning] = useState(false);
 
-  const handleRun = () => {
-    setIsRunning(true);
-    // Layer 1 is synchronous; tiny timeout lets the spinner state render.
-    setTimeout(() => {
-      const r = runLayer1(skillMd);
-      setResult(r);
-      setIsRunning(false);
-    }, 50);
+  const [layer1, setLayer1] = useState<Layer1Result | null>(null);
+  const [submission, setSubmission] = useState<SubmissionResponse | null>(null);
+  const [isJudging, setIsJudging] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchUseCases()
+      .then(setUsecases)
+      .catch((e) =>
+        setError(`Impossible de charger les cas d'usage : ${e.message}`),
+      );
+  }, []);
+
+  const currentUseCase = usecases.find((u) => u.id === usecaseId) ?? null;
+
+  const handleRun = async () => {
+    setError(null);
+    setSubmission(null);
+    setIsJudging(false);
+
+    const l1 = runLayer1(skillMd);
+    setLayer1(l1);
+
+    setIsJudging(true);
+    try {
+      const res = await submitSkill({
+        usecase_id: usecaseId,
+        markdown: skillMd,
+        layer1: l1,
+      });
+      setSubmission(res);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(`Échec du juge : ${msg}`);
+    } finally {
+      setIsJudging(false);
+    }
   };
 
   return (
@@ -40,14 +69,14 @@ export default function App() {
           </div>
         </div>
         <nav className="release-picker">
-          {USE_CASES.map((uc) => (
+          {usecases.map((uc) => (
             <button
               key={uc.id}
-              className={`release-tab ${usecase === uc.id ? "active" : ""}`}
-              onClick={() => setUsecase(uc.id)}
+              className={`release-tab ${usecaseId === uc.id ? "active" : ""}`}
+              onClick={() => setUsecaseId(uc.id)}
             >
               <span className="tab-app">Cas {uc.id} · {uc.label}</span>
-              <span className="tab-version">{uc.sub}</span>
+              <span className="tab-version">{uc.short_desc}</span>
             </button>
           ))}
         </nav>
@@ -55,15 +84,21 @@ export default function App() {
 
       <main className="main">
         <div className="column">
+          <UseCaseBriefing usecase={currentUseCase} />
           <SkillEditor
             value={skillMd}
             onChange={setSkillMd}
             onRun={handleRun}
-            isRunning={isRunning}
+            isRunning={isJudging}
           />
         </div>
         <div className="column">
-          <GateStructuralPanel result={result} />
+          <Scorecard
+            layer1={layer1}
+            submission={submission}
+            isJudging={isJudging}
+            error={error}
+          />
         </div>
       </main>
     </div>
