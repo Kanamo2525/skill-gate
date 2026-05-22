@@ -4,6 +4,10 @@ import { fetchUseCases, submitSkill } from "./api";
 import { Scorecard } from "./components/Scorecard";
 import { SkillEditor } from "./components/SkillEditor";
 import { UseCaseBriefing } from "./components/UseCaseBriefing";
+import type { Delta } from "./delta";
+import { computeDelta } from "./delta";
+import type { HistoryEntry } from "./history";
+import { clearHistory, listHistory, saveSubmission } from "./history";
 import { runLayer1 } from "./layer1/runLayer1";
 import type {
   Layer1Result,
@@ -19,6 +23,8 @@ export default function App() {
 
   const [layer1, setLayer1] = useState<Layer1Result | null>(null);
   const [submission, setSubmission] = useState<SubmissionResponse | null>(null);
+  const [delta, setDelta] = useState<Delta | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [isJudging, setIsJudging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,11 +36,20 @@ export default function App() {
       );
   }, []);
 
+  useEffect(() => {
+    setHistory(listHistory(usecaseId));
+    setLayer1(null);
+    setSubmission(null);
+    setDelta(null);
+    setError(null);
+  }, [usecaseId]);
+
   const currentUseCase = usecases.find((u) => u.id === usecaseId) ?? null;
 
   const handleRun = async () => {
     setError(null);
     setSubmission(null);
+    setDelta(null);
     setIsJudging(false);
 
     const l1 = runLayer1(skillMd);
@@ -47,13 +62,22 @@ export default function App() {
         markdown: skillMd,
         layer1: l1,
       });
+      const { current, previous } = saveSubmission(res);
       setSubmission(res);
+      setDelta(computeDelta(current, previous));
+      setHistory(listHistory(usecaseId));
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setError(`Échec du juge : ${msg}`);
     } finally {
       setIsJudging(false);
     }
+  };
+
+  const handleClearHistory = () => {
+    clearHistory(usecaseId);
+    setHistory([]);
+    setDelta(null);
   };
 
   return (
@@ -98,6 +122,9 @@ export default function App() {
             submission={submission}
             isJudging={isJudging}
             error={error}
+            delta={delta}
+            history={history}
+            onClearHistory={handleClearHistory}
           />
         </div>
       </main>

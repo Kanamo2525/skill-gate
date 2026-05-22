@@ -1,10 +1,17 @@
+import type { Delta } from "../delta";
+import type { HistoryEntry } from "../history";
 import type { Layer1Result, Layer2Result, SubmissionResponse, Verdict } from "../types";
+import { DeltaBanner } from "./DeltaBanner";
+import { HistoryStrip } from "./HistoryStrip";
 
 interface Props {
   layer1: Layer1Result | null;
   submission: SubmissionResponse | null;
   isJudging: boolean;
   error: string | null;
+  delta: Delta | null;
+  history: HistoryEntry[];
+  onClearHistory: () => void;
 }
 
 function verdictClass(v: Verdict | null): string {
@@ -45,8 +52,16 @@ function Q({ id, label, q }: { id: string; label: string; q: { score: number; ju
   );
 }
 
-export function Scorecard({ layer1, submission, isJudging, error }: Props) {
-  if (!layer1 && !submission) {
+export function Scorecard({
+  layer1,
+  submission,
+  isJudging,
+  error,
+  delta,
+  history,
+  onClearHistory,
+}: Props) {
+  if (!layer1 && !submission && history.length === 0) {
     return (
       <div className="agent-panel">
         <div className="agent-header">
@@ -58,6 +73,25 @@ export function Scorecard({ layer1, submission, isJudging, error }: Props) {
         <div className="agent-body idle">
           Aucune soumission. Charge ou colle un SKILL.md, puis « Passer la Gate ».
         </div>
+      </div>
+    );
+  }
+
+  // When no current submission but history exists, show the empty top
+  // and let the history strip carry the context.
+  if (!layer1 && !submission) {
+    return (
+      <div className="agent-panel">
+        <div className="agent-header">
+          <div>
+            <h3>Scorecard</h3>
+            <div className="agent-subtitle">Aucune soumission active</div>
+          </div>
+        </div>
+        <div className="agent-body idle" style={{ minHeight: 80 }}>
+          Charge un nouveau SKILL.md pour une nouvelle évaluation.
+        </div>
+        <HistoryStrip entries={history} onClear={onClearHistory} />
       </div>
     );
   }
@@ -89,6 +123,8 @@ export function Scorecard({ layer1, submission, isJudging, error }: Props) {
           {verdictLabel}
         </div>
       </div>
+
+      <DeltaBanner delta={delta} />
 
       {error && <div className="error-banner" style={{ margin: "12px 18px" }}>{error}</div>}
 
@@ -147,6 +183,8 @@ export function Scorecard({ layer1, submission, isJudging, error }: Props) {
           )}
         </div>
       </div>
+
+      <HistoryStrip entries={history} onClear={onClearHistory} />
     </div>
   );
 }
