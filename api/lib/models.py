@@ -1,6 +1,7 @@
 """Pydantic schemas for The Gate."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -44,6 +45,7 @@ class SubmissionRequest(BaseModel):
     usecase_id: UseCaseId
     markdown: str
     group_name: str | None = None
+    session_id: str | None = None
     layer1: Layer1Result
 
 
@@ -66,3 +68,13 @@ class UseCaseMeta(BaseModel):
     scenario_summary: str
     expected_output: list[str]
     forbidden: list[str] = []
+
+
+class SessionInfo(BaseModel):
+    session_id: str
+    label: str | None
+    created_at: datetime
+
+
+class CreateSessionRequest(BaseModel):
+    label: str | None = None

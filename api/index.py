@@ -19,8 +19,19 @@ from fastapi import FastAPI, HTTPException  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from lib.judge import JudgeError, MistralJudge  # noqa: E402
-from lib.models import SubmissionRequest, SubmissionResponse  # noqa: E402
+from lib.models import (  # noqa: E402
+    CreateSessionRequest,
+    SessionInfo,
+    SubmissionRequest,
+    SubmissionResponse,
+)
 from lib.scoring import compute_verdict  # noqa: E402
+from lib.session_store import (  # noqa: E402
+    add_submission,
+    create_session,
+    get_session,
+    list_submissions,
+)
 from lib.usecases import get_usecase, list_usecases  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
@@ -73,7 +84,7 @@ async def submit(payload: SubmissionRequest) -> SubmissionResponse:
 
     verdict, label = compute_verdict(payload.layer1, layer2)
 
-    return SubmissionResponse(
+    response = SubmissionResponse(
         submission_id=submission_id,
         usecase_id=payload.usecase_id,
         group_name=payload.group_name,
@@ -84,3 +95,26 @@ async def submit(payload: SubmissionRequest) -> SubmissionResponse:
         verdict=verdict,
         verdict_label=label,
     )
+
+    if payload.session_id:
+        add_submission(payload.session_id, response)
+
+    return response
+
+
+@app.post("/api/sessions", response_model=SessionInfo)
+def create_new_session(payload: CreateSessionRequest) -> SessionInfo:
+    return create_session(label=payload.label)
+
+
+@app.get("/api/sessions/{session_id}")
+def session_detail(session_id: str) -> dict:
+    info = get_session(session_id)
+    if not info:
+        raise HTTPException(status_code=404, detail="Session not found or expired")
+    subs = list_submissions(session_id)
+    return {
+        "session": info.model_dump(mode="json"),
+        "submissions": [s.model_dump(mode="json") for s in subs],
+        "count": len(subs),
+    }

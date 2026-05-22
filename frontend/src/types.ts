@@ -58,3 +58,9 @@ export interface SubmissionResponse {
   verdict: Verdict;
   verdict_label: string;
 }
+
+export interface SessionInfo {
+  session_id: string;
+  label: string | null;
+  created_at: string;
+}
