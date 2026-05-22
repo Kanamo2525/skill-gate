@@ -6,16 +6,22 @@ All routes live under /api/* (Vercel rewrites /api/:path → /api/index).
 from __future__ import annotations
 
 import logging
+import os
+import sys
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+# Vercel's Python runtime puts /var/task on sys.path but not /var/task/api,
+# so the local `lib/` package wouldn't be importable. Add this file's dir.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib.judge import JudgeError, MistralJudge
-from lib.models import SubmissionRequest, SubmissionResponse
-from lib.scoring import compute_verdict
-from lib.usecases import get_usecase, list_usecases
+from fastapi import FastAPI, HTTPException  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+from lib.judge import JudgeError, MistralJudge  # noqa: E402
+from lib.models import SubmissionRequest, SubmissionResponse  # noqa: E402
+from lib.scoring import compute_verdict  # noqa: E402
+from lib.usecases import get_usecase, list_usecases  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("the-gate")
