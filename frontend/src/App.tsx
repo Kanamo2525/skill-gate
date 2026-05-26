@@ -18,6 +18,7 @@ import type {
   UseCaseMeta,
 } from "./types";
 import { FacilitatorView } from "./views/FacilitatorView";
+import { SkeletonsView } from "./views/SkeletonsView";
 
 function getQueryParam(name: string): string | null {
   return new URLSearchParams(window.location.search).get(name);
@@ -27,6 +28,10 @@ export default function App() {
   const facilitatorSession = getQueryParam("facilitator");
   if (facilitatorSession) {
     return <FacilitatorView sessionId={facilitatorSession} />;
+  }
+  const skeletons = getQueryParam("skeletons");
+  if (skeletons !== null) {
+    return <SkeletonsView />;
   }
   return <GroupApp />;
 }
